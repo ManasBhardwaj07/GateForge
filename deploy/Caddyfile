@@ -2,6 +2,19 @@
 # Deployed on Azure Linux VM with automated TLS
 
 {$DOMAIN:localhost} {
+    # Dashboard Internal API Routes (Health, Auth, Control Proxy, Public Demo Overview)
+    @dashboard_api {
+        path /api/health* /api/control/* /api/auth/* /api/public/*
+    }
+    handle @dashboard_api {
+        reverse_proxy dashboard:3000 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+
     # Public Gateway Data Plane Route
     handle /api/* {
         reverse_proxy gateway:4000 {

@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
-import { fetchApiKeys, fetchRoutes, ApiKey, RouteItem } from '../../lib/api'
+import { fetchApiKeys, fetchRoutes, fetchSessionStatus, fetchPublicOverview, ApiKey, RouteItem } from '../../lib/api'
 import { DecisionInspector, CapturedRequest } from '../../components/DecisionInspector'
 import { 
   Zap, 
@@ -33,12 +33,19 @@ export default function PlaygroundPage() {
 
   useEffect(() => {
     async function load() {
-      const [k, r] = await Promise.all([
-        fetchApiKeys().catch(() => []),
-        fetchRoutes().catch(() => []),
-      ])
-      setKeys(k)
-      setRoutes(r)
+      const isAuthed = await fetchSessionStatus()
+      if (isAuthed) {
+        const [k, r] = await Promise.all([
+          fetchApiKeys().catch(() => []),
+          fetchRoutes().catch(() => []),
+        ])
+        setKeys(k)
+        setRoutes(r)
+      } else {
+        const overview = await fetchPublicOverview()
+        setKeys(overview.keys)
+        setRoutes(overview.routes)
+      }
     }
     load()
   }, [])

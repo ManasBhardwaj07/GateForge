@@ -9,6 +9,8 @@ import {
   fetchHealth,
   fetchPlans,
   fetchUpstreams,
+  fetchSessionStatus,
+  fetchPublicOverview,
   Organization,
   ApiKey,
   RouteItem,
@@ -55,22 +57,36 @@ export default function OverviewPage() {
   useEffect(() => {
     async function loadData() {
       try {
-        const [plansData, orgsData, upstreamsData, routesData, keysData, auditsData, healthData] = await Promise.all([
-          fetchPlans().catch(() => []),
-          fetchOrganizations().catch(() => []),
-          fetchUpstreams().catch(() => []),
-          fetchRoutes().catch(() => []),
-          fetchApiKeys().catch(() => []),
-          fetchAuditEvents().catch(() => []),
+        const [isAuthed, healthData] = await Promise.all([
+          fetchSessionStatus(),
           fetchHealth(),
         ])
-        setPlans(plansData)
-        setOrgs(orgsData)
-        setUpstreams(upstreamsData)
-        setRoutes(routesData)
-        setKeys(keysData)
-        setAudits(auditsData)
         setHealth(healthData)
+
+        if (isAuthed) {
+          const [plansData, orgsData, upstreamsData, routesData, keysData, auditsData] = await Promise.all([
+            fetchPlans().catch(() => []),
+            fetchOrganizations().catch(() => []),
+            fetchUpstreams().catch(() => []),
+            fetchRoutes().catch(() => []),
+            fetchApiKeys().catch(() => []),
+            fetchAuditEvents().catch(() => []),
+          ])
+          setPlans(plansData)
+          setOrgs(orgsData)
+          setUpstreams(upstreamsData)
+          setRoutes(routesData)
+          setKeys(keysData)
+          setAudits(auditsData)
+        } else {
+          const overview = await fetchPublicOverview()
+          setPlans(overview.plans)
+          setOrgs(overview.organizations)
+          setUpstreams(overview.upstreams)
+          setRoutes(overview.routes)
+          setKeys(overview.keys)
+          setAudits(overview.audits)
+        }
       } finally {
         setLoading(false)
       }
@@ -448,9 +464,11 @@ export default function OverviewPage() {
               <div className="text-sm font-bold text-white mt-1">Port :4000</div>
             </div>
             <span className={`px-2.5 py-1 rounded-full text-xs font-mono font-bold ${
-              health.gateway === 'online' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/10 text-rose-400'
+              health.gateway === 'online' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+              : health.gateway === 'checking' ? 'bg-slate-800 text-slate-400'
+              : 'bg-rose-500/10 text-rose-400'
             }`}>
-              {health.gateway === 'online' ? 'ONLINE' : 'OFFLINE'}
+              {health.gateway === 'online' ? 'ONLINE' : health.gateway === 'checking' ? 'CHECKING' : 'OFFLINE'}
             </span>
           </div>
 
@@ -461,9 +479,11 @@ export default function OverviewPage() {
               <div className="text-sm font-bold text-white mt-1">Port :6379</div>
             </div>
             <span className={`px-2.5 py-1 rounded-full text-xs font-mono font-bold ${
-              health.redis ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/30' : 'bg-rose-500/10 text-rose-400'
+              health.redis ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/30'
+              : health.gateway === 'checking' ? 'bg-slate-800 text-slate-400'
+              : 'bg-rose-500/10 text-rose-400'
             }`}>
-              {health.redis ? 'CONNECTED' : 'OFFLINE'}
+              {health.redis ? 'CONNECTED' : health.gateway === 'checking' ? 'CHECKING' : 'OFFLINE'}
             </span>
           </div>
 
@@ -474,9 +494,11 @@ export default function OverviewPage() {
               <div className="text-sm font-bold text-white mt-1">Port :5001</div>
             </div>
             <span className={`px-2.5 py-1 rounded-full text-xs font-mono font-bold ${
-              health.orders === 'online' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30' : 'bg-slate-800 text-slate-500'
+              health.orders === 'online' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30'
+              : health.orders === 'checking' ? 'bg-slate-800 text-slate-400'
+              : 'bg-rose-500/10 text-rose-400'
             }`}>
-              {health.orders === 'online' ? 'UPSTREAM' : 'CHECKING'}
+              {health.orders === 'online' ? 'UPSTREAM' : health.orders === 'checking' ? 'CHECKING' : 'OFFLINE'}
             </span>
           </div>
 
@@ -487,9 +509,11 @@ export default function OverviewPage() {
               <div className="text-sm font-bold text-white mt-1">Port :5002</div>
             </div>
             <span className={`px-2.5 py-1 rounded-full text-xs font-mono font-bold ${
-              health.payments === 'online' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30' : 'bg-slate-800 text-slate-500'
+              health.payments === 'online' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30'
+              : health.payments === 'checking' ? 'bg-slate-800 text-slate-400'
+              : 'bg-rose-500/10 text-rose-400'
             }`}>
-              {health.payments === 'online' ? 'UPSTREAM' : 'CHECKING'}
+              {health.payments === 'online' ? 'UPSTREAM' : health.payments === 'checking' ? 'CHECKING' : 'OFFLINE'}
             </span>
           </div>
         </div>

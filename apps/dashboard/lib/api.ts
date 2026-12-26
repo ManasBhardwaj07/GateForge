@@ -122,20 +122,23 @@ export interface HealthStatus {
 // ---------------------------------------------------------------------------
 
 export async function fetchHealth(): Promise<HealthStatus> {
-  if (typeof window !== 'undefined') {
-    try {
-      const r = await fetch('/api/health', { cache: 'no-store' })
-      if (r.ok) return await r.json()
-    } catch (e) {}
-  }
-
-  const status: HealthStatus = {
+  const offlineStatus: HealthStatus = {
     gateway: 'offline',
     controlApi: 'offline',
     redis: null,
     orders: 'offline',
     payments: 'offline',
   }
+
+  if (typeof window !== 'undefined') {
+    try {
+      const r = await fetch('/api/health', { cache: 'no-store' })
+      if (r.ok) return await r.json()
+    } catch {}
+    return offlineStatus
+  }
+
+  const status: HealthStatus = { ...offlineStatus }
 
   try {
     const r = await fetch(`${GATEWAY_BASE}/health`, { cache: 'no-store' })
@@ -144,26 +147,64 @@ export async function fetchHealth(): Promise<HealthStatus> {
       status.gateway = 'online'
       status.redis = data.redis || 'PONG'
     }
-  } catch (e) {}
+  } catch {}
 
   try {
     const r = await fetch(`${CONTROL_API_BASE}/organizations`, { headers: getHeaders(), cache: 'no-store' })
     if (r.ok) status.controlApi = 'online'
-  } catch (e) {}
+  } catch {}
 
   try {
     const ordersUrl = process.env.ORDERS_API_URL || 'http://localhost:5001'
     const r = await fetch(`${ordersUrl}/health`, { cache: 'no-store' })
     if (r.ok) status.orders = 'online'
-  } catch (e) {}
+  } catch {}
 
   try {
     const paymentsUrl = process.env.PAYMENTS_API_URL || 'http://localhost:5002'
     const r = await fetch(`${paymentsUrl}/health`, { cache: 'no-store' })
     if (r.ok) status.payments = 'online'
-  } catch (e) {}
+  } catch {}
 
   return status
+}
+
+export interface PublicOverview {
+  plans: Plan[]
+  organizations: Organization[]
+  upstreams: Upstream[]
+  routes: RouteItem[]
+  keys: ApiKey[]
+  audits: AuditEvent[]
+}
+
+export async function fetchSessionStatus(): Promise<boolean> {
+  try {
+    const r = await fetch('/api/auth/session', { cache: 'no-store' })
+    if (!r.ok) return false
+    const data = await r.json()
+    return Boolean(data.authenticated)
+  } catch {
+    return false
+  }
+}
+
+export async function fetchPublicOverview(): Promise<PublicOverview> {
+  const empty: PublicOverview = {
+    plans: [],
+    organizations: [],
+    upstreams: [],
+    routes: [],
+    keys: [],
+    audits: [],
+  }
+  try {
+    const r = await fetch('/api/public/overview', { cache: 'no-store' })
+    if (!r.ok) return empty
+    return await r.json()
+  } catch {
+    return empty
+  }
 }
 
 export async function fetchOrganizations(): Promise<Organization[]> {
